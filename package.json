@@ -1,0 +1,20 @@
+{
+  "name": "molecular-lab",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @molecular-lab/api\" \"npm run dev -w @molecular-lab/web\"",
+    "build": "npm run build -w @molecular-lab/api && npm run build -w @molecular-lab/web",
+    "test": "npm run test -w @molecular-lab/api",
+    "db:generate": "npm run db:generate -w @molecular-lab/api",
+    "db:migrate": "npm run db:migrate -w @molecular-lab/api",
+    "db:seed": "npm run db:seed -w @molecular-lab/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
