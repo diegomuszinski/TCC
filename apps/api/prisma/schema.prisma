@@ -1,0 +1,162 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  RESEARCHER
+  READER
+}
+
+enum GeneType {
+  TARGET
+  REFERENCE
+}
+
+model User {
+  id           String    @id @default(uuid())
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         UserRole  @default(RESEARCHER)
+  projects     Project[]
+  createdAt    DateTime  @default(now())
+}
+
+model Project {
+  id          String     @id @default(uuid())
+  ownerId     String
+  owner       User       @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  title       String
+  description String     @default("")
+  groups      Group[]
+  samples     Sample[]
+  assays      Assay[]
+  files       SequencingFile[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  @@index([ownerId])
+}
+
+model Group {
+  id          String   @id @default(uuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  name        String
+  isCalibrator Boolean @default(false)
+  samples     Sample[]
+
+  @@unique([projectId, name])
+  @@index([projectId, isCalibrator])
+}
+
+model Sample {
+  id          String           @id @default(uuid())
+  projectId   String
+  project     Project          @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  groupId     String
+  group       Group            @relation(fields: [groupId], references: [id], onDelete: Restrict)
+  code        String
+  origin      String           @default("")
+  collectedAt DateTime?
+  material    String           @default("")
+  notes       String           @default("")
+  metadata    Json             @default("{}")
+  readings    CtReading[]
+  files       SequencingFile[]
+  results     ExpressionResult[]
+  createdAt   DateTime         @default(now())
+
+  @@unique([projectId, code])
+  @@index([groupId])
+}
+
+model Gene {
+  id        String     @id @default(uuid())
+  symbol    String     @unique
+  name      String     @default("")
+  type      GeneType
+  readings  CtReading[]
+  results   ExpressionResult[]
+  assays    Assay[]
+  createdAt DateTime   @default(now())
+}
+
+model Assay {
+  id                String             @id @default(uuid())
+  projectId         String
+  project           Project            @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  name              String
+  runDate           DateTime           @default(now())
+  equipment         String              @default("")
+  notes             String              @default("")
+  referenceGeneId   String
+  referenceGene     Gene                @relation(fields: [referenceGeneId], references: [id], onDelete: Restrict)
+  readings          CtReading[]
+  results           ExpressionResult[]
+  createdAt         DateTime            @default(now())
+
+  @@index([projectId, runDate])
+}
+
+model CtReading {
+  id          String   @id @default(uuid())
+  assayId     String
+  assay       Assay    @relation(fields: [assayId], references: [id], onDelete: Restrict)
+  sampleId    String
+  sample      Sample   @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  geneId      String
+  gene        Gene     @relation(fields: [geneId], references: [id], onDelete: Restrict)
+  replicate   Int
+  ct          Float?
+  createdAt   DateTime @default(now())
+
+  @@unique([assayId, sampleId, geneId, replicate])
+  @@index([sampleId, geneId])
+}
+
+model ExpressionResult {
+  id            String   @id @default(uuid())
+  assayId       String
+  assay         Assay    @relation(fields: [assayId], references: [id], onDelete: Restrict)
+  sampleId      String
+  sample        Sample   @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  targetGeneId  String
+  targetGene    Gene     @relation(fields: [targetGeneId], references: [id], onDelete: Restrict)
+  targetMeanCt  Float
+  referenceMeanCt Float
+  targetStdDev  Float
+  referenceStdDev Float
+  deltaCt       Float
+  deltaDeltaCt  Float
+  foldChange    Float
+  warning       String?
+  createdAt     DateTime @default(now())
+
+  @@unique([assayId, sampleId, targetGeneId])
+  @@index([targetGeneId, sampleId])
+}
+
+model SequencingFile {
+  id             String   @id @default(uuid())
+  projectId      String
+  project        Project  @relation(fields: [projectId], references: [id], onDelete: Restrict)
+  sampleId       String
+  sample         Sample   @relation(fields: [sampleId], references: [id], onDelete: Restrict)
+  originalName   String
+  storedName     String   @unique
+  format         String
+  sizeBytes      BigInt
+  platform       String   @default("")
+  runIdentifier  String   @default("")
+  sha256         String
+  createdAt      DateTime @default(now())
+
+  @@index([projectId, sampleId])
+}
